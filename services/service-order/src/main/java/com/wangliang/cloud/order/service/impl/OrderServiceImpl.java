@@ -32,6 +32,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
 
     private final OrderCreateTx orderCreateTx;
     private final OrderPayTx orderPayTx;
+    private final OrderCancelTx orderCancelTx;
 
     @Override
     public Long create(OrderCreateDTO dto) {
@@ -61,5 +62,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     @Override
     public void pay(Long orderId) {
         orderPayTx.pay(orderId);
+    }
+
+    @Override
+    public void cancel(Long orderId) {
+        orderCancelTx.cancel(orderId);
     }
 }

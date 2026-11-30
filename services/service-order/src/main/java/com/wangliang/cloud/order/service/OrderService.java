@@ -18,4 +18,7 @@ public interface OrderService extends IService<Order> {
     Long create(OrderCreateDTO dto);
 
     void pay(Long orderId);
+
+    // 取消未支付订单
+    void cancel(Long orderId);
 }

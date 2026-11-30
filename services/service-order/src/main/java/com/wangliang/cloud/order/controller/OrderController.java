@@ -58,4 +58,10 @@ public class OrderController {
         orderService.pay(id);
         return R.ok();
     }
+
+    @PostMapping("/{id}/cancel")
+    public R<Void> cancel(@PathVariable("id") Long id) {
+        orderService.cancel(id);
+        return R.ok();
+    }
 }

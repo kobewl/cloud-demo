@@ -46,4 +46,20 @@ public interface OrderMapper extends BaseMapper<Order> {
             "and expire_at is not null and expire_at > now() " +
             "and deleted = 0")
     int payIfPending(@Param("id") Long id);
+
+    /**
+     * 付款幂等用的锁读。手写 SQL 必须自己写 deleted = 0。
+     * FOR UPDATE 会走 Seata 的 SelectForUpdateExecutor，检查该行全局锁。
+     */
+    @Select("select id, status from orders where id = #{id} and deleted = 0 for update")
+    Order selectByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * 用户取消未支付订单。不过期限制，只要仍是待支付即可关闭。
+     * 手写 SQL 必须自己写 deleted = 0。
+     * @return 1=刚关闭；0=未改到（已支付、已关闭、已删除或不存在）
+     */
+    @Update("update orders set status = 2, updated_at = now() " +
+            "where id = #{id} and status = 0 and deleted = 0")
+    int closeIfPending(@Param("id") Long id);
 }
