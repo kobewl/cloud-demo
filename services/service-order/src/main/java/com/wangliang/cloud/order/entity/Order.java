@@ -39,7 +39,7 @@ public class Order {
     /** 总金额 = 单价 x 数量 */
     private BigDecimal totalAmount;
 
-    /** 状态：0-已创建 1-已支付 2-已取消 */
+    /** 状态：0-已创建 1-已支付 2-已取消 3-已退款 */
     private Integer status;
 
     /** 逻辑删除标记：0-未删除 1-已删除（加 @TableLogic，配合全局配置） */

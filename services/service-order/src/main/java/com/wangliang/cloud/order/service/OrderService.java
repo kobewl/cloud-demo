@@ -21,4 +21,7 @@ public interface OrderService extends IService<Order> {
 
     // 取消未支付订单
     void cancel(Long orderId);
+
+    // 已支付订单退款
+    void refund(Long orderId);
 }

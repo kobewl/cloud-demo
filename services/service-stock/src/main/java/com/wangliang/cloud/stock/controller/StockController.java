@@ -82,4 +82,10 @@ public class StockController {
         stockHoldService.release(orderId);
         return R.ok();
     }
+
+    @PostMapping("/hold/{orderId}/refund")
+    public R<Void> refund(@PathVariable("orderId") Long orderId) {
+        stockHoldService.refund(orderId);
+        return R.ok();
+    }
 }

@@ -57,6 +57,12 @@ public class StockFeignFallbackFactory implements FallbackFactory<StockFeignClie
                 log.warn("库存服务释放预占降级，orderId={}, 原因={}", orderId, reason, cause);
                 return unavailable(reason);
             }
+
+            @Override
+            public R<Void> refundHold(Long orderId) {
+                log.warn("库存服务退款回补降级，orderId={}, 原因={}", orderId, reason, cause);
+                return unavailable(reason);
+            }
         };
     }
 

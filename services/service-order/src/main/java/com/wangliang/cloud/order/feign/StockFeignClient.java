@@ -39,4 +39,8 @@ public interface StockFeignClient {
     /** 释放预占：对应库存服务的 POST /api/stock/hold/{orderId}/release。 */
     @PostMapping("/api/stock/hold/{orderId}/release")
     R<Void> releaseHold(@PathVariable("orderId") Long orderId);
+
+    /** 退款回补预占：对应库存服务的 POST /api/stock/hold/{orderId}/refund。 */
+    @PostMapping("/api/stock/hold/{orderId}/refund")
+    R<Void> refundHold(@PathVariable("orderId") Long orderId);
 }

@@ -64,4 +64,10 @@ public class OrderController {
         orderService.cancel(id);
         return R.ok();
     }
+
+    @PostMapping("/{id}/refund")
+    public R<Void> refund(@PathVariable("id") Long id) {
+        orderService.refund(id);
+        return R.ok();
+    }
 }

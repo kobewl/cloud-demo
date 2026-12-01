@@ -101,4 +101,27 @@ public class StockHoldService {
         }
         throw new BusinessException(ResultCode.PARAM_ERROR);
     }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void refund(Long orderId) {
+        if (orderId == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR);
+        }
+        if (stockHoldMapper.refundHold(orderId) > 0) {
+            StockHold hold = stockHoldMapper.selectById(orderId);
+            if (hold == null || hold.getProductId() == null
+                    || hold.getCount() == null || hold.getCount() <= 0) {
+                throw new BusinessException(ResultCode.PARAM_ERROR);
+            }
+            if (stockMapper.addStock(hold.getProductId(), hold.getCount()) != 1) {
+                throw new BusinessException(ResultCode.STOCK_NOT_FOUND);
+            }
+            return;
+        }
+        StockHold existing = stockHoldMapper.selectById(orderId);
+        if (existing != null && Objects.equals(existing.getStatus(), 2)) {
+            return;
+        }
+        throw new BusinessException(ResultCode.PARAM_ERROR);
+    }
 }

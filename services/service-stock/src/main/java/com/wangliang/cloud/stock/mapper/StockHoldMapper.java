@@ -16,4 +16,12 @@ public interface StockHoldMapper extends BaseMapper<StockHold> {
 
     @Update("update stock_hold set status = 2, updated_at = now() where order_id = #{orderId} and status = 0")
     int releaseHold(@Param("orderId") Long orderId);
+
+    /**
+     * 退款回补：只把已确认的预占改为已释放。
+     * @return 1=刚改到；0=未改到（预占中、已释放或不存在）
+     */
+    @Update("update stock_hold set status = 2, updated_at = now() " +
+            "where order_id = #{orderId} and status = 1")
+    int refundHold(@Param("orderId") Long orderId);
 }

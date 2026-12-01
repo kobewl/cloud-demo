@@ -20,6 +20,7 @@ class OrderServiceImplTest {
     private OrderCreateTx orderCreateTx;
     private OrderPayTx orderPayTx;
     private OrderCancelTx orderCancelTx;
+    private OrderRefundTx orderRefundTx;
     private OrderServiceImpl service;
 
     @BeforeEach
@@ -28,7 +29,8 @@ class OrderServiceImplTest {
         orderCreateTx = mock(OrderCreateTx.class);
         orderPayTx = mock(OrderPayTx.class);
         orderCancelTx = mock(OrderCancelTx.class);
-        service = new OrderServiceImpl(orderCreateTx, orderPayTx, orderCancelTx);
+        orderRefundTx = mock(OrderRefundTx.class);
+        service = new OrderServiceImpl(orderCreateTx, orderPayTx, orderCancelTx, orderRefundTx);
         // ServiceImpl 的 baseMapper 是 @Autowired 字段注入，单测里手动塞
         ReflectionTestUtils.setField(service, "baseMapper", orderMapper);
     }

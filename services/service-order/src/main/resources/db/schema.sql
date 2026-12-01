@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS orders (
     price        DECIMAL(10,2) NOT NULL COMMENT '成交单价',
     count        INT NOT NULL COMMENT '购买数量',
     total_amount DECIMAL(10,2) NOT NULL COMMENT '总金额 = 单价 x 数量',
-    status       TINYINT NOT NULL DEFAULT 0 COMMENT '状态：0-已创建 1-已支付 2-已取消',
+    status       TINYINT NOT NULL DEFAULT 0 COMMENT '状态：0-已创建 1-已支付 2-已取消 3-已退款',
     expire_at    DATETIME NULL COMMENT '支付截止时间（下单时由后端写入，老单可为空）',
     deleted      TINYINT NOT NULL DEFAULT 0 COMMENT '逻辑删除：0-未删除 1-已删除',
     created_at   DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS orders (
 -- ⚠ 老库升级：CREATE TABLE IF NOT EXISTS 不会给已存在的表加列或索引，
 --   已有 orders 表补 request_id：docs/sql/2026-11-23-orders-add-request-id.sql
 --   已有 orders 表补 expire_at 与扫描索引：docs/sql/2026-11-25-orders-add-expire-at.sql
+--   已有 orders 表补状态注释（3-已退款）：docs/sql/2026-11-30-orders-status-add-refunded.sql
 
 -- Seata AT 模式回滚账本（P8）：记录每个分支事务"改之前长什么样"，TC 靠它逆向补偿
 -- 官方标准建表 SQL，三个参与事务的库都要建

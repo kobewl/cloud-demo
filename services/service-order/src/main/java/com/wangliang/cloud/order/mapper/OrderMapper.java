@@ -62,4 +62,13 @@ public interface OrderMapper extends BaseMapper<Order> {
     @Update("update orders set status = 2, updated_at = now() " +
             "where id = #{id} and status = 0 and deleted = 0")
     int closeIfPending(@Param("id") Long id);
+
+    /**
+     * 退款：仅已支付可改为已退款。
+     * 手写 SQL 必须自己写 deleted = 0。
+     * @return 1=刚退款；0=未改到（未支付、已取消、已退款、已删除或不存在）
+     */
+    @Update("update orders set status = 3, updated_at = now() " +
+            "where id = #{id} and status = 1 and deleted = 0")
+    int refundIfPaid(@Param("id") Long id);
 }
