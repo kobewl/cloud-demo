@@ -23,4 +23,7 @@ public class ProductCacheProperties {
 
     /** 商品缓存 Key 的命名空间。 */
     private String keyPrefix = "cloud-demo:product";
+
+    /** 商品不存在缓存过期时间。 */
+    private Duration emptyTtl = Duration.ofMinutes(1);
 }

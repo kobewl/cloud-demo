@@ -58,6 +58,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.redisson</groupId>
+            <artifactId>redisson</artifactId>
+            <version>3.35.0</version>
+        </dependency>
         <!-- Lombok：实体类/Controller 都用得到（Maven 依赖不传递，各模块自备） -->
         <dependency>
             <groupId>org.projectlombok</groupId>

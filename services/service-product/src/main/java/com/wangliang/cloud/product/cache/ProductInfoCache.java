@@ -6,10 +6,12 @@ import com.wangliang.cloud.product.config.ProductCacheProperties;
 import com.wangliang.cloud.product.entity.Product;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.stereotype.Component;
 
-import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 商品基础信息缓存（Cache Aside 的读 / 写 / 失效三个动作都收在这里）。
@@ -33,6 +35,9 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class ProductInfoCache {
 
+    /** 商品不存在时写入 Redis 的标记，不要反序列化成 Product。 */
+    public static final String EMPTY_VALUE = "null";
+
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
     private final ProductCacheKeys keys;
@@ -41,27 +46,30 @@ public class ProductInfoCache {
     /**
      * 读缓存。
      *
-     * @return 命中返回商品；未命中、缓存关闭、Redis 异常、数据损坏都返回 empty（调用方回源 DB）
+     * @return 未命中 / 命中商品 / 命中空值；缓存关闭、Redis 异常、数据损坏都当成未命中（调用方回源 DB）
      */
-    public Optional<Product> get(Long productId) {
+    public ProductCacheLookup get(Long productId) {
         if (!properties.isEnabled()) {
-            return Optional.empty();
+            return ProductCacheLookup.miss();
         }
         String key = keys.info(productId);
         try {
             String json = redisTemplate.opsForValue().get(key);
             if (json == null) {
-                return Optional.empty();
+                return ProductCacheLookup.miss();
             }
-            return Optional.of(objectMapper.readValue(json, Product.class));
+            if (EMPTY_VALUE.equals(json)) {
+                return ProductCacheLookup.empty();
+            }
+            return ProductCacheLookup.hit(objectMapper.readValue(json, Product.class));
         } catch (JsonProcessingException e) {
             // 数据格式不对（比如改了实体结构后的旧数据）：删掉坏数据，回源
             log.warn("商品缓存数据损坏，删除后回源，cacheKey={}", key, e);
             evict(productId);
-            return Optional.empty();
+            return ProductCacheLookup.miss();
         } catch (RuntimeException e) {
             log.warn("读取商品缓存失败，回源 DB，cacheKey={}", key, e);
-            return Optional.empty();
+            return ProductCacheLookup.miss();
         }
     }
 
@@ -79,6 +87,22 @@ public class ProductInfoCache {
         }
     }
 
+    /**
+     * 写入「商品不存在」的空值标记（查库确认没有之后调用）。
+     * 过期时间用 emptyTtl，不要用商品信息的 detailTtl。
+     */
+    public void putEmpty(Long productId) {
+        if (!properties.isEnabled() || productId == null) {
+            return;
+        }
+        String key = keys.info(productId);
+        try {
+            redisTemplate.opsForValue().set(key,EMPTY_VALUE,properties.getEmptyTtl());
+        } catch (RuntimeException e) {
+            log.warn("写入商品空值缓存失败，cacheKey={}", key, e);
+        }
+    }
+
     /** 失效缓存（改/删 DB 之后调用：先更新数据库，再删缓存）。 */
     public void evict(Long productId) {
         if (!properties.isEnabled()) {
@@ -89,6 +113,35 @@ public class ProductInfoCache {
             redisTemplate.delete(key);
         } catch (RuntimeException e) {
             log.warn("删除商品缓存失败，等待 TTL 过期，cacheKey={}", key, e);
+        }
+    }
+
+    public void evictOrThrow(Long productId) {
+        if(!properties.isEnabled()) {
+            return;
+        }
+
+        String key = keys.info(productId);
+        int maxAttempts = 3;
+
+        for(int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                redisTemplate.delete(key);
+                return;
+            } catch (RedisConnectionFailureException | QueryTimeoutException e){
+                log.warn("删除商品缓存失败，attempt={}/{}, cacheKey={}", attempt, maxAttempts, key, e);
+
+                if(attempt == maxAttempts) {
+                    throw new CacheEvictException("删除商品缓存失败, cacheKey=" + key, e);
+                }
+
+                try {
+                    TimeUnit.MILLISECONDS.sleep(50L * attempt);
+                } catch (InterruptedException interruptedException) {
+                    Thread.currentThread().interrupt();
+                    throw new CacheEvictException("等待重试时被中断，cacheKey=" + key, interruptedException);
+                }
+            }
         }
     }
 }

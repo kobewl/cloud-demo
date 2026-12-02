@@ -4,9 +4,12 @@ import com.wangliang.cloud.common.core.api.R;
 import com.wangliang.cloud.common.core.api.ResultCode;
 import com.wangliang.cloud.common.core.exception.BusinessException;
 import com.wangliang.cloud.product.cache.ProductInfoCache;
+import com.wangliang.cloud.product.dto.ProductUpdateDTO;
 import com.wangliang.cloud.product.dto.StockInfoDTO;
 import com.wangliang.cloud.product.entity.Product;
 import com.wangliang.cloud.product.feign.StockFeignClient;
+import com.wangliang.cloud.product.service.ProductCommandService;
+import com.wangliang.cloud.product.service.ProductQueryService;
 import com.wangliang.cloud.product.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -25,6 +28,8 @@ import java.util.Map;
 public class ProductController {
 
     private final ProductService productService;
+    private final ProductCommandService productCommandService;
+    private final ProductQueryService productQueryService;
 
     /**
      * Feign 客户端：注入后就能远程调用库存服务（Spring 自动生成实现类）
@@ -47,20 +52,26 @@ public class ProductController {
      */
     @GetMapping("/{id}")
     public R<Product> getById(@PathVariable Long id) {
-        Product product = productService.getById(id);
-        if (product == null) {
-            throw new BusinessException(ResultCode.PRODUCT_NOT_FOUND);
-        }
+        Product product = productQueryService.getByIdWithCache(id);
         return R.ok(product);
     }
 
     /**
-     * 新增商品
+     * 新增商品：先写数据库，再处理缓存（清掉可能存在的空值）
      */
     @PostMapping
     public R<Void> save(@RequestBody Product product) {
         product.setCreatedAt(LocalDateTime.now());
-        productService.save(product);
+        productCommandService.create(product);
+        return R.ok();
+    }
+
+    /**
+     * 更新商品：先改数据库，再删缓存（和删除同一套 Cache Aside 写策略）
+     */
+    @PutMapping("/{id}")
+    public R<Void> update(@PathVariable Long id, @RequestBody ProductUpdateDTO dto) {
+        productCommandService.update(id, dto);
         return R.ok();
     }
 
@@ -69,8 +80,7 @@ public class ProductController {
      */
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
-        productService.removeById(id);
-        productInfoCache.evict(id);
+        productCommandService.delete(id);
         return R.ok();
     }
 
@@ -83,14 +93,7 @@ public class ProductController {
     @GetMapping("/{id}/detail")
     public R<Map<String, Object>> detailWithStock(@PathVariable Long id) {
         // ① 商品信息：先读缓存，未命中再查库并回填
-        Product product = productInfoCache.get(id).orElse(null);
-        if (product == null) {
-            product = productService.getById(id);
-            if (product == null) {
-                throw new BusinessException(ResultCode.PRODUCT_NOT_FOUND);
-            }
-            productInfoCache.put(product);
-        }
+        Product product = productQueryService.getByIdWithCache(id);
 
         // ② 库存：实时查（看起来像本地方法，实际发起了 HTTP 请求）
         R<StockInfoDTO> stockR = stockFeignClient.getStock(id);
