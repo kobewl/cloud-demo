@@ -26,4 +26,7 @@ public class ProductCacheProperties {
 
     /** 商品不存在缓存过期时间。 */
     private Duration emptyTtl = Duration.ofMinutes(1);
+
+    /** 商品列表缓存过期时间。 */
+    private Duration listTtl = Duration.ofMinutes(10);
 }

@@ -10,6 +10,9 @@ import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -59,6 +62,7 @@ public class ProductCommandService {
             }
 
             productInfoCache.evictOrThrow(productId);
+            addIdToListCache(productId);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new BusinessException(ResultCode.SYSTEM_ERROR);
@@ -84,7 +88,7 @@ public class ProductCommandService {
             }
             // 当前调用链没有外层事务：返回后，更新事务已提交
             productUpdateTx.update(productId, dto);
-            // 提交后删掉旧的商品缓存
+            // 提交后只删这个商品的缓存，ID 列表不用动
             productInfoCache.evictOrThrow(productId);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -110,8 +114,9 @@ public class ProductCommandService {
             }
             // 当前调用链没有外层事务：返回后，删除事务已提交
             productDeleteTx.delete(productId);
-            // 提交后，再尝试删除缓存
+            // 提交后删掉这个商品的缓存，并从 ID 列表里拿掉
             productInfoCache.evictOrThrow(productId);
+            removeIdFromListCache(productId);
         }catch (InterruptedException e){
             Thread.currentThread().interrupt();
             throw new BusinessException(ResultCode.SYSTEM_ERROR);
@@ -121,6 +126,84 @@ public class ProductCommandService {
                 lock.unlock();
             }
 
+        }
+    }
+
+    /**
+     * 新增成功后维护 ID 列表。商品锁之后再拿列表锁，避免和列表回填撞车。
+     * 列表缓存不存在就不要新建，等下一次打开列表再回源；
+     * 已经存在（包括空的 []）时，必须把新 ID 追加进去——[] 是命中，不是没有。
+     */
+    private void addIdToListCache(Long productId) {
+        String lockKey = "cloud-demo:product:lock:list";
+        RLock listLock = redissonClient.getLock(lockKey);
+        boolean listLocked = false;
+        try {
+            listLocked = listLock.tryLock(2, TimeUnit.SECONDS);
+            if (!listLocked) {
+                throw new BusinessException(ResultCode.SYSTEM_ERROR);
+            }
+            Optional<List<Long>> cachedIds = productInfoCache.getListIds();
+            if (cachedIds.isEmpty()) {
+                productInfoCache.evictListOrThrow();
+                return;
+            }
+            List<Long> ids = new ArrayList<>(cachedIds.get());
+            if (ids.contains(productId)) {
+                return;
+            }
+            ids.add(productId);
+            try {
+                productInfoCache.putListIdsOrThrow(ids);
+            } catch (RuntimeException e) {
+                productInfoCache.evictListOrThrow();
+                throw e;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new BusinessException(ResultCode.SYSTEM_ERROR);
+        } finally {
+            if (listLocked && listLock.isHeldByCurrentThread()) {
+                listLock.unlock();
+            }
+        }
+    }
+
+    /**
+     * 删除成功后维护 ID 列表。列表缓存已存在时，把这个 ID 拿掉再写回（拿掉后是空列表就写 []）。
+     * 列表缓存不存在就不用管。单个商品缓存的删除在调用方已经做了。
+     */
+    private void removeIdFromListCache(Long productId) {
+        String lockKey = "cloud-demo:product:lock:list";
+        RLock listLock = redissonClient.getLock(lockKey);
+        boolean listLocked = false;
+        try {
+            listLocked = listLock.tryLock(2, TimeUnit.SECONDS);
+            if (!listLocked) {
+                throw new BusinessException(ResultCode.SYSTEM_ERROR);
+            }
+            Optional<List<Long>> cachedIds = productInfoCache.getListIds();
+            if (cachedIds.isEmpty()) {
+                productInfoCache.evictListOrThrow();
+                return;
+            }
+            List<Long> ids = new ArrayList<>(cachedIds.get());
+            if (!ids.remove(productId)) {
+                return;
+            }
+            try {
+                productInfoCache.putListIdsOrThrow(ids);
+            } catch (RuntimeException e) {
+                productInfoCache.evictListOrThrow();
+                throw e;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new BusinessException(ResultCode.SYSTEM_ERROR);
+        } finally {
+            if (listLocked && listLock.isHeldByCurrentThread()) {
+                listLock.unlock();
+            }
         }
     }
 }

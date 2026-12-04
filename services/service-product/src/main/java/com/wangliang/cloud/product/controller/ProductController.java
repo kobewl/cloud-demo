@@ -40,11 +40,11 @@ public class ProductController {
     private final ProductInfoCache productInfoCache;
 
     /**
-     * 查询商品列表
+     * 查询商品列表：先读列表缓存，未命中再查库回填
      */
     @GetMapping("/list")
     public R<List<Product>> list() {
-        return R.ok(productService.list());
+        return R.ok(productQueryService.listWithCache());
     }
 
     /**

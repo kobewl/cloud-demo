@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
  * 商品缓存 Key 生成器。
  *
  * <p>集中生成 Key，避免业务代码到处手写字符串，也方便以后统一修改命名空间。
- * 当前只提供商品信息 Key；列表、热门商品等 Key 等真正需要时再补充。</p>
  */
 @Component
 @RequiredArgsConstructor
@@ -27,5 +26,13 @@ public class ProductCacheKeys {
             throw new IllegalArgumentException("productId must not be null");
         }
         return properties.getKeyPrefix() + ":info:" + productId;
+    }
+
+    /**
+     * 生成商品列表缓存 Key，例如 cloud-demo:product:list。
+     * 这里只存商品 ID 数组，例如 [1, 2, 3]，不要存整份商品 JSON。
+     */
+    public String list() {
+        return properties.getKeyPrefix() + ":list";
     }
 }
